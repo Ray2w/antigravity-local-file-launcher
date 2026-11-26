@@ -1,0 +1,441 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Local File Launcher</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--color-background-primary, #ffffff);
+    color: var(--color-text-primary, #1f2328);
+    font-family: var(--font-sans, "Segoe UI", "Microsoft YaHei UI", system-ui, sans-serif);
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  .shell {
+    padding: 12px 14px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  .title {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--color-text-primary, #1f2328);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .count {
+    font-size: 11px;
+    color: var(--color-text-secondary, #59636e);
+    background: var(--color-background-secondary, #f6f8fa);
+    border: 1px solid var(--color-border-primary, #d0d7de);
+    border-radius: 999px;
+    padding: 1px 8px;
+  }
+  .status {
+    font-size: 12px;
+    padding: 3px 9px;
+    border-radius: 6px;
+    display: none;
+  }
+  .status.ok {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: var(--color-background-success, #dafbe1);
+    color: var(--color-text-success, #116329);
+    border: 1px solid var(--color-border-success, #4ac26b);
+  }
+  .status.err {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: var(--color-background-danger, #ffebe9);
+    color: var(--color-text-danger, #cf222e);
+    border: 1px solid var(--color-border-danger, #ff8182);
+  }
+  .nav-bar {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+  .path-input {
+    flex: 1;
+    min-width: 0;
+    padding: 5px 9px;
+    border-radius: 7px;
+    border: 1px solid var(--color-border-primary, #d0d7de);
+    background: var(--color-background-secondary, #f6f8fa);
+    color: var(--color-text-primary, #1f2328);
+    font-family: Consolas, "Cascadia Code", monospace;
+    font-size: 12px;
+  }
+  .chips {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .chip {
+    font: inherit;
+    font-size: 11px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    border: 1px solid var(--color-border-primary, #d0d7de);
+    background: var(--color-background-secondary, #f6f8fa);
+    color: var(--color-text-secondary, #59636e);
+    cursor: pointer;
+  }
+  .chip:hover {
+    color: var(--color-text-primary, #1f2328);
+    border-color: var(--color-border-info, #54aeff);
+  }
+  .list {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 9px 11px;
+    border-radius: 10px;
+    border: 1px solid var(--color-border-primary, #d0d7de);
+    background: var(--color-background-secondary, #f6f8fa);
+  }
+  .card.missing {
+    opacity: 0.65;
+  }
+  .meta {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    flex: 1;
+  }
+  .badge {
+    flex-shrink: 0;
+    min-width: 46px;
+    text-align: center;
+    font-family: Consolas, "Cascadia Code", monospace;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    padding: 4px 6px;
+    border-radius: 6px;
+    border: 1px solid var(--color-border-primary, #d0d7de);
+    background: var(--color-background-primary, #ffffff);
+    color: var(--color-text-info, #0969da);
+  }
+  .badge.pdf { color: #cf222e; }
+  .badge.docx, .badge.doc { color: #0969da; }
+  .badge.folder { color: #9a6700; }
+  .badge.md, .badge.txt { color: #1a7f37; }
+  .info {
+    min-width: 0;
+    flex: 1;
+  }
+  .name {
+    font-weight: 600;
+    color: var(--color-text-primary, #1f2328);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .name.clickable {
+    cursor: pointer;
+  }
+  .name.clickable:hover {
+    text-decoration: underline;
+  }
+  .sub {
+    font-size: 11px;
+    color: var(--color-text-secondary, #59636e);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-family: Consolas, "Cascadia Code", monospace;
+  }
+  .actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .btn {
+    font: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    padding: 5px 10px;
+    border-radius: 7px;
+    border: 1px solid var(--color-border-primary, #d0d7de);
+    background: var(--color-background-primary, #ffffff);
+    color: var(--color-text-primary, #1f2328);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    transition: background 0.12s, border-color 0.12s;
+  }
+  .btn:hover:not(:disabled) {
+    background: var(--color-background-tertiary, #eaeef2);
+    border-color: var(--color-border-info, #54aeff);
+  }
+  .btn.primary {
+    background: var(--color-background-info, #ddf4ff);
+    color: var(--color-text-info, #0969da);
+    border-color: var(--color-border-info, #54aeff);
+  }
+  .btn.primary:hover:not(:disabled) {
+    filter: brightness(0.96);
+  }
+  .btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  .empty {
+    padding: 18px 12px;
+    text-align: center;
+    color: var(--color-text-secondary, #59636e);
+    border: 1px dashed var(--color-border-primary, #d0d7de);
+    border-radius: 10px;
+  }
+  @media (max-width: 560px) {
+    .card { flex-direction: column; align-items: stretch; }
+    .actions { justify-content: flex-start; }
+  }
+</style>
+</head>
+<body>
+<div class="shell" id="root">
+  <div class="empty">正在加载本地文件列表…</div>
+</div>
+
+<script type="module">
+/*__EXT_APPS_SDK__*/
+const { App, applyDocumentTheme, applyHostStyleVariables } = __MCP_EXT_APPS__;
+
+const root = document.getElementById("root");
+const app = new App({ name: "Local File Launcher", version: "1.0.0" }, {});
+
+let state = { mode: "cards", title: "Local Files", items: [] };
+let statusTimer = null;
+
+function applyTheme(ctx) {
+  if (!ctx) return;
+  if (ctx.theme) applyDocumentTheme(ctx.theme);
+  if (ctx.styles && ctx.styles.variables) applyHostStyleVariables(ctx.styles.variables);
+}
+
+function showStatus(message, isError = false) {
+  const el = document.getElementById("status-pill");
+  if (!el) return;
+  el.textContent = message;
+  el.className = "status " + (isError ? "err" : "ok");
+  clearTimeout(statusTimer);
+  statusTimer = setTimeout(() => {
+    if (el) el.className = "status";
+  }, 3200);
+}
+
+function escapeHtml(s) {
+  return String(s ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+}
+
+async function runTool(name, args, okMsg) {
+  try {
+    const res = await app.callServerTool({ name, arguments: args });
+    const sc = res?.structuredContent;
+    if (res?.isError || sc?.ok === false) {
+      showStatus(sc?.error || "操作失败", true);
+    } else if (okMsg) {
+      showStatus(okMsg, false);
+    }
+    return res;
+  } catch (err) {
+    showStatus("调用失败：" + (err?.message || String(err)), true);
+    return null;
+  }
+}
+
+async function navigateDir(directory) {
+  const res = await runTool("list_directory", { directory }, null);
+  if (res?.structuredContent) {
+    state = res.structuredContent;
+    render();
+  }
+}
+
+function render() {
+  const items = Array.isArray(state.items) ? state.items : [];
+  const isBrowser = state.mode === "browser";
+  const title = isBrowser ? "本地文件浏览器" : (state.title || "本地文件快捷操作");
+
+  let navHtml = "";
+  if (isBrowser) {
+    const chips = (state.quick_roots || [])
+      .map(
+        (r) =>
+          `<button class="chip" data-nav="${escapeHtml(r.path)}">${escapeHtml(r.label)}</button>`
+      )
+      .join("");
+    navHtml = `
+      <div class="nav-bar">
+        <button class="btn" id="btn-up" ${state.parent ? "" : "disabled"} title="上一级目录">↑ 上级</button>
+        <input class="path-input" id="path-input" value="${escapeHtml(state.directory || "")}" />
+        <button class="btn" id="btn-go">前往</button>
+        <button class="btn primary" id="btn-reveal-cur">打开当前文件夹</button>
+      </div>
+      ${chips ? `<div class="chips">${chips}</div>` : ""}
+    `;
+  }
+
+  const errorBanner = state.error
+    ? `<div class="empty">${escapeHtml(state.error)}</div>`
+    : "";
+
+  const rowsHtml = items.length
+    ? items
+        .map((it, idx) => {
+          const badgeCls = escapeHtml((it.badge || "file").toLowerCase());
+          const details = [
+            it.exists ? (it.is_dir ? "文件夹" : it.size || "") : "文件不存在",
+            it.mtime || "",
+            isBrowser ? "" : it.parent || "",
+          ]
+            .filter(Boolean)
+            .join(" · ");
+
+          const openBtnLabel = it.is_dir ? "打开文件夹" : "打开文件";
+          const revealBtnHtml = it.is_dir
+            ? ""
+            : `<button class="btn primary" data-action="reveal" data-idx="${idx}" ${it.exists ? "" : "disabled"}>打开文件夹</button>`;
+          const openBtnHtml = `<button class="btn ${it.is_dir ? "primary" : ""}" data-action="open" data-idx="${idx}" ${it.can_open ? "" : "disabled"}>${openBtnLabel}</button>`;
+          const copyBtnHtml = `<button class="btn" data-action="copy" data-idx="${idx}" title="复制完整本地路径">复制路径</button>`;
+          const enterAttr = isBrowser && it.is_dir ? `data-enter="${escapeHtml(it.path)}"` : "";
+
+          return `
+            <div class="card ${it.exists ? "" : "missing"}">
+              <div class="meta">
+                <span class="badge ${badgeCls}">${escapeHtml(it.badge || "FILE")}</span>
+                <div class="info">
+                  <div class="name ${isBrowser && it.is_dir ? "clickable" : ""}" ${enterAttr} title="${escapeHtml(it.path)}">${escapeHtml(it.name)}</div>
+                  <div class="sub" title="${escapeHtml(it.path)}">${escapeHtml(details || it.path)}</div>
+                </div>
+              </div>
+              <div class="actions">
+                ${revealBtnHtml}
+                ${openBtnHtml}
+                ${copyBtnHtml}
+              </div>
+            </div>
+          `;
+        })
+        .join("")
+    : (!errorBanner ? `<div class="empty">当前目录为空</div>` : "");
+
+  root.innerHTML = `
+    <div class="header">
+      <div class="title-wrap">
+        <span class="title">${escapeHtml(title)}</span>
+        <span class="count">${items.length} 项</span>
+      </div>
+      <span id="status-pill" class="status"></span>
+    </div>
+    ${navHtml}
+    ${errorBanner}
+    <div class="list">${rowsHtml}</div>
+  `;
+
+  if (isBrowser) {
+    const upBtn = document.getElementById("btn-up");
+    if (upBtn && state.parent) {
+      upBtn.addEventListener("click", () => navigateDir(state.parent));
+    }
+    const goBtn = document.getElementById("btn-go");
+    const input = document.getElementById("path-input");
+    if (goBtn && input) {
+      goBtn.addEventListener("click", () => navigateDir(input.value));
+      input.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") navigateDir(input.value);
+      });
+    }
+    const revCur = document.getElementById("btn-reveal-cur");
+    if (revCur && state.directory) {
+      revCur.addEventListener("click", () =>
+        runTool("reveal_in_explorer", { path: state.directory }, "✓ 已打开文件夹")
+      );
+    }
+    root.querySelectorAll("[data-nav]").forEach((btn) => {
+      btn.addEventListener("click", () => navigateDir(btn.getAttribute("data-nav")));
+    });
+    root.querySelectorAll("[data-enter]").forEach((el) => {
+      el.addEventListener("click", () => navigateDir(el.getAttribute("data-enter")));
+    });
+  }
+
+  root.querySelectorAll("[data-action]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const action = btn.getAttribute("data-action");
+      const item = items[Number(btn.getAttribute("data-idx"))];
+      if (!item) return;
+      if (action === "reveal") {
+        await runTool("reveal_in_explorer", { path: item.path }, "✓ 已在资源管理器中定位");
+      } else if (action === "open") {
+        await runTool(
+          "open_file",
+          { path: item.path },
+          item.is_dir ? "✓ 已打开文件夹" : "✓ 已用系统默认程序打开"
+        );
+      } else if (action === "copy") {
+        await runTool("copy_path_to_clipboard", { path: item.path }, "✓ 已复制完整路径");
+      }
+    });
+  });
+}
+
+// Register handlers BEFORE connect() so initial tool input/result are never missed.
+app.ontoolinput = ({ arguments: args }) => {
+  if (args?.title) state.title = args.title;
+  root.innerHTML = `<div class="empty">正在读取本地文件信息…</div>`;
+};
+
+app.ontoolresult = (result) => {
+  if (result?.structuredContent) {
+    state = result.structuredContent;
+    render();
+  }
+};
+
+app.onhostcontextchanged = (ctx) => applyTheme(ctx);
+
+await app.connect();
+applyTheme(app.getHostContext());
+</script>
+</body>
+</html>

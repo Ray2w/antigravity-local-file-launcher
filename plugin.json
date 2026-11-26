@@ -1,0 +1,21 @@
+{
+  "name": "local-file-launcher",
+  "displayName": "Local File Launcher",
+  "version": "1.0.0",
+  "description": "One-click interactive file cards and tools to reveal local files in File Explorer or Finder and open documents (Word, PDF, Excel, etc.) with default system applications.",
+  "author": {
+    "name": "Ray2w",
+    "url": "https://github.com/Ray2w"
+  },
+  "homepage": "https://github.com/Ray2w/antigravity-local-file-launcher",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Ray2w/antigravity-local-file-launcher.git"
+  },
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Show clickable launch cards for the Word and PDF files in this folder",
+    "Reveal the outputs folder in File Explorer",
+    "Open the Local Files browser in the side pane"
+  ]
+}

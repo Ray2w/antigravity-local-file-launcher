@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "launcher": {
+      "command": "uv",
+      "args": [
+        "run",
+        "--no-project",
+        "--with",
+        "mcp>=2.0",
+        "${PLUGIN_ROOT}/server/server.py"
+      ]
+    }
+  }
+}
