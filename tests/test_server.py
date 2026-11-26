@@ -90,8 +90,9 @@ def main() -> None:
         )
         html = recv()["result"]["contents"][0]["text"]
         assert "__MCP_EXT_APPS__" in html and "/*__EXT_APPS_SDK__*/" not in html
+        assert "const I18N" in html and "Reveal in Folder" in html and "打开文件夹" in html
         assert len(html.encode("utf-8")) < 10 * 1024 * 1024
-        print(f"[PASS] 3. ui:// HTML resource ({len(html):,} chars, SDK inlined)")
+        print(f"[PASS] 3. ui:// HTML resource ({len(html):,} chars, SDK inlined, EN/ZH i18n)")
 
         # 4. show_file_cards tool call
         readme_path = str(REPO_ROOT / "README.md")

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
@@ -34,6 +34,12 @@
     gap: 8px;
     min-width: 0;
   }
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
   .title {
     font-size: 14px;
     font-weight: 600;
@@ -49,6 +55,21 @@
     border: 1px solid var(--color-border-primary, #d0d7de);
     border-radius: 999px;
     padding: 1px 8px;
+  }
+  .lang-btn {
+    font: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--color-border-primary, #d0d7de);
+    background: var(--color-background-secondary, #f6f8fa);
+    color: var(--color-text-secondary, #59636e);
+    cursor: pointer;
+  }
+  .lang-btn:hover {
+    color: var(--color-text-primary, #1f2328);
+    border-color: var(--color-border-info, #54aeff);
   }
   .status {
     font-size: 12px;
@@ -229,23 +250,136 @@
 </head>
 <body>
 <div class="shell" id="root">
-  <div class="empty">正在加载本地文件列表…</div>
+  <div class="empty">Loading local files… / 正在加载本地文件…</div>
 </div>
 
 <script type="module">
 /*__EXT_APPS_SDK__*/
 const { App, applyDocumentTheme, applyHostStyleVariables } = __MCP_EXT_APPS__;
 
+const I18N = {
+  zh: {
+    loading: "正在读取本地文件信息…",
+    defaultCardTitle: "本地文件快捷操作",
+    browserTitle: "本地文件浏览器",
+    count: (n) => `${n} 项`,
+    up: "↑ 上级",
+    upTitle: "上一级目录",
+    go: "前往",
+    openCurrentFolder: "打开当前文件夹",
+    folderTag: "文件夹",
+    missing: "文件不存在",
+    revealBtn: "打开文件夹",
+    openFolderBtn: "打开文件夹",
+    openFileBtn: "打开文件",
+    copyPathBtn: "复制路径",
+    copyPathTitle: "复制完整本地路径",
+    emptyDir: "当前目录为空",
+    toastRevealed: "✓ 已在资源管理器中定位",
+    toastOpenedFolder: "✓ 已打开文件夹",
+    toastOpenedFile: "✓ 已用系统默认程序打开",
+    toastCopied: "✓ 已复制完整路径",
+    langToggle: "EN",
+    langToggleTitle: "Switch to English",
+    roots: {
+      cwd: "当前目录",
+      onedrive: "OneDrive",
+      desktop: "桌面",
+      documents: "文档",
+      downloads: "下载",
+      home: "用户主目录",
+    },
+    errors: {
+      not_found: (sc) => `路径不存在：${sc.path || ""}`,
+      dir_not_found: (sc) => `目录不存在：${sc.directory || ""}`,
+      permission_denied: (sc) => `没有权限读取目录：${sc.directory || ""}`,
+      blocked_ext: (sc) => `出于安全限制，不直接运行 ${sc.ext || ""} 文件，请使用「打开文件夹」定位`,
+      open_failed: (sc) => `打开失败：${sc.error || ""}`,
+      reveal_failed: (sc) => `定位失败：${sc.error || ""}`,
+      clipboard_failed: (sc) => `复制失败：${sc.error || ""}`,
+      generic: (sc) => sc?.error || "操作失败",
+    },
+  },
+  en: {
+    loading: "Loading local file details…",
+    defaultCardTitle: "Local Files",
+    browserTitle: "Local File Browser",
+    count: (n) => (n === 1 ? "1 item" : `${n} items`),
+    up: "↑ Up",
+    upTitle: "Parent directory",
+    go: "Go",
+    openCurrentFolder: "Open Folder",
+    folderTag: "Folder",
+    missing: "Missing",
+    revealBtn: "Reveal in Folder",
+    openFolderBtn: "Open Folder",
+    openFileBtn: "Open File",
+    copyPathBtn: "Copy Path",
+    copyPathTitle: "Copy full local path",
+    emptyDir: "This directory is empty",
+    toastRevealed: "✓ Revealed in file manager",
+    toastOpenedFolder: "✓ Folder opened",
+    toastOpenedFile: "✓ Opened with default app",
+    toastCopied: "✓ Path copied to clipboard",
+    langToggle: "中文",
+    langToggleTitle: "切换到简体中文",
+    roots: {
+      cwd: "Workspace",
+      onedrive: "OneDrive",
+      desktop: "Desktop",
+      documents: "Documents",
+      downloads: "Downloads",
+      home: "Home",
+    },
+    errors: {
+      not_found: (sc) => `Path not found: ${sc.path || ""}`,
+      dir_not_found: (sc) => `Directory not found: ${sc.directory || ""}`,
+      permission_denied: (sc) => `Permission denied: ${sc.directory || ""}`,
+      blocked_ext: (sc) => `Running ${sc.ext || "executable"} files directly is blocked; use Reveal in Folder instead.`,
+      open_failed: (sc) => `Failed to open: ${sc.error || ""}`,
+      reveal_failed: (sc) => `Failed to reveal: ${sc.error || ""}`,
+      clipboard_failed: (sc) => `Clipboard copy failed: ${sc.error || ""}`,
+      generic: (sc) => sc?.error || "Action failed",
+    },
+  },
+};
+
+function detectLang(locale) {
+  const loc = String(locale || navigator.language || "en").toLowerCase();
+  return loc.startsWith("zh") ? "zh" : "en";
+}
+
+let lang = detectLang(navigator.language);
+let manualLang = false;
+
+function t() {
+  return I18N[lang] || I18N.en;
+}
+
+function formatError(sc) {
+  const errs = t().errors;
+  const fn = (sc?.error_code && errs[sc.error_code]) || errs.generic;
+  return fn(sc || {});
+}
+
 const root = document.getElementById("root");
 const app = new App({ name: "Local File Launcher", version: "1.0.0" }, {});
 
-let state = { mode: "cards", title: "Local Files", items: [] };
+let state = { mode: "cards", title: "", items: [] };
 let statusTimer = null;
 
-function applyTheme(ctx) {
+function applyHostContext(ctx) {
   if (!ctx) return;
   if (ctx.theme) applyDocumentTheme(ctx.theme);
   if (ctx.styles && ctx.styles.variables) applyHostStyleVariables(ctx.styles.variables);
+  if (!manualLang && ctx.locale) {
+    const next = detectLang(ctx.locale);
+    if (next !== lang) {
+      lang = next;
+      document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
+      render();
+    }
+  }
 }
 
 function showStatus(message, isError = false) {
@@ -272,13 +406,13 @@ async function runTool(name, args, okMsg) {
     const res = await app.callServerTool({ name, arguments: args });
     const sc = res?.structuredContent;
     if (res?.isError || sc?.ok === false) {
-      showStatus(sc?.error || "操作失败", true);
+      showStatus(formatError(sc), true);
     } else if (okMsg) {
       showStatus(okMsg, false);
     }
     return res;
   } catch (err) {
-    showStatus("调用失败：" + (err?.message || String(err)), true);
+    showStatus((lang === "zh" ? "调用失败：" : "Call failed: ") + (err?.message || String(err)), true);
     return null;
   }
 }
@@ -292,31 +426,33 @@ async function navigateDir(directory) {
 }
 
 function render() {
+  const dict = t();
+  document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
   const items = Array.isArray(state.items) ? state.items : [];
   const isBrowser = state.mode === "browser";
-  const title = isBrowser ? "本地文件浏览器" : (state.title || "本地文件快捷操作");
+  const title = isBrowser ? dict.browserTitle : (state.title || dict.defaultCardTitle);
 
   let navHtml = "";
   if (isBrowser) {
     const chips = (state.quick_roots || [])
-      .map(
-        (r) =>
-          `<button class="chip" data-nav="${escapeHtml(r.path)}">${escapeHtml(r.label)}</button>`
-      )
+      .map((r) => {
+        const label = (r.key && dict.roots[r.key]) || r.label || r.key || r.path;
+        return `<button class="chip" data-nav="${escapeHtml(r.path)}">${escapeHtml(label)}</button>`;
+      })
       .join("");
     navHtml = `
       <div class="nav-bar">
-        <button class="btn" id="btn-up" ${state.parent ? "" : "disabled"} title="上一级目录">↑ 上级</button>
+        <button class="btn" id="btn-up" ${state.parent ? "" : "disabled"} title="${escapeHtml(dict.upTitle)}">${escapeHtml(dict.up)}</button>
         <input class="path-input" id="path-input" value="${escapeHtml(state.directory || "")}" />
-        <button class="btn" id="btn-go">前往</button>
-        <button class="btn primary" id="btn-reveal-cur">打开当前文件夹</button>
+        <button class="btn" id="btn-go">${escapeHtml(dict.go)}</button>
+        <button class="btn primary" id="btn-reveal-cur">${escapeHtml(dict.openCurrentFolder)}</button>
       </div>
       ${chips ? `<div class="chips">${chips}</div>` : ""}
     `;
   }
 
-  const errorBanner = state.error
-    ? `<div class="empty">${escapeHtml(state.error)}</div>`
+  const errorBanner = (state.error_code || state.error)
+    ? `<div class="empty">${escapeHtml(formatError(state))}</div>`
     : "";
 
   const rowsHtml = items.length
@@ -324,19 +460,19 @@ function render() {
         .map((it, idx) => {
           const badgeCls = escapeHtml((it.badge || "file").toLowerCase());
           const details = [
-            it.exists ? (it.is_dir ? "文件夹" : it.size || "") : "文件不存在",
+            it.exists ? (it.is_dir ? dict.folderTag : it.size || "") : dict.missing,
             it.mtime || "",
             isBrowser ? "" : it.parent || "",
           ]
             .filter(Boolean)
             .join(" · ");
 
-          const openBtnLabel = it.is_dir ? "打开文件夹" : "打开文件";
+          const openBtnLabel = it.is_dir ? dict.openFolderBtn : dict.openFileBtn;
           const revealBtnHtml = it.is_dir
             ? ""
-            : `<button class="btn primary" data-action="reveal" data-idx="${idx}" ${it.exists ? "" : "disabled"}>打开文件夹</button>`;
-          const openBtnHtml = `<button class="btn ${it.is_dir ? "primary" : ""}" data-action="open" data-idx="${idx}" ${it.can_open ? "" : "disabled"}>${openBtnLabel}</button>`;
-          const copyBtnHtml = `<button class="btn" data-action="copy" data-idx="${idx}" title="复制完整本地路径">复制路径</button>`;
+            : `<button class="btn primary" data-action="reveal" data-idx="${idx}" ${it.exists ? "" : "disabled"}>${escapeHtml(dict.revealBtn)}</button>`;
+          const openBtnHtml = `<button class="btn ${it.is_dir ? "primary" : ""}" data-action="open" data-idx="${idx}" ${it.can_open ? "" : "disabled"}>${escapeHtml(openBtnLabel)}</button>`;
+          const copyBtnHtml = `<button class="btn" data-action="copy" data-idx="${idx}" title="${escapeHtml(dict.copyPathTitle)}">${escapeHtml(dict.copyPathBtn)}</button>`;
           const enterAttr = isBrowser && it.is_dir ? `data-enter="${escapeHtml(it.path)}"` : "";
 
           return `
@@ -357,20 +493,32 @@ function render() {
           `;
         })
         .join("")
-    : (!errorBanner ? `<div class="empty">当前目录为空</div>` : "");
+    : (!errorBanner ? `<div class="empty">${escapeHtml(dict.emptyDir)}</div>` : "");
 
   root.innerHTML = `
     <div class="header">
       <div class="title-wrap">
         <span class="title">${escapeHtml(title)}</span>
-        <span class="count">${items.length} 项</span>
+        <span class="count">${escapeHtml(dict.count(items.length))}</span>
       </div>
-      <span id="status-pill" class="status"></span>
+      <div class="header-right">
+        <span id="status-pill" class="status"></span>
+        <button class="lang-btn" id="btn-lang" title="${escapeHtml(dict.langToggleTitle)}">${escapeHtml(dict.langToggle)}</button>
+      </div>
     </div>
     ${navHtml}
     ${errorBanner}
     <div class="list">${rowsHtml}</div>
   `;
+
+  const langBtn = document.getElementById("btn-lang");
+  if (langBtn) {
+    langBtn.addEventListener("click", () => {
+      manualLang = true;
+      lang = lang === "zh" ? "en" : "zh";
+      render();
+    });
+  }
 
   if (isBrowser) {
     const upBtn = document.getElementById("btn-up");
@@ -388,7 +536,7 @@ function render() {
     const revCur = document.getElementById("btn-reveal-cur");
     if (revCur && state.directory) {
       revCur.addEventListener("click", () =>
-        runTool("reveal_in_explorer", { path: state.directory }, "✓ 已打开文件夹")
+        runTool("reveal_in_explorer", { path: state.directory }, t().toastOpenedFolder)
       );
     }
     root.querySelectorAll("[data-nav]").forEach((btn) => {
@@ -404,16 +552,17 @@ function render() {
       const action = btn.getAttribute("data-action");
       const item = items[Number(btn.getAttribute("data-idx"))];
       if (!item) return;
+      const d = t();
       if (action === "reveal") {
-        await runTool("reveal_in_explorer", { path: item.path }, "✓ 已在资源管理器中定位");
+        await runTool("reveal_in_explorer", { path: item.path }, d.toastRevealed);
       } else if (action === "open") {
         await runTool(
           "open_file",
           { path: item.path },
-          item.is_dir ? "✓ 已打开文件夹" : "✓ 已用系统默认程序打开"
+          item.is_dir ? d.toastOpenedFolder : d.toastOpenedFile
         );
       } else if (action === "copy") {
-        await runTool("copy_path_to_clipboard", { path: item.path }, "✓ 已复制完整路径");
+        await runTool("copy_path_to_clipboard", { path: item.path }, d.toastCopied);
       }
     });
   });
@@ -422,7 +571,7 @@ function render() {
 // Register handlers BEFORE connect() so initial tool input/result are never missed.
 app.ontoolinput = ({ arguments: args }) => {
   if (args?.title) state.title = args.title;
-  root.innerHTML = `<div class="empty">正在读取本地文件信息…</div>`;
+  root.innerHTML = `<div class="empty">${escapeHtml(t().loading)}</div>`;
 };
 
 app.ontoolresult = (result) => {
@@ -432,10 +581,10 @@ app.ontoolresult = (result) => {
   }
 };
 
-app.onhostcontextchanged = (ctx) => applyTheme(ctx);
+app.onhostcontextchanged = (ctx) => applyHostContext(ctx);
 
 await app.connect();
-applyTheme(app.getHostContext());
+applyHostContext(app.getHostContext());
 </script>
 </body>
 </html>

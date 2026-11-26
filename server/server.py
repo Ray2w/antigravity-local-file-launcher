@@ -1,4 +1,4 @@
-"""Local File Launcher MCP App server for Antigravity (Windows-first, cross-platform)."""
+"""Local File Launcher MCP App server for Antigravity (Windows-first, cross-platform, bilingual EN/ZH)."""
 
 from __future__ import annotations
 
@@ -6,8 +6,8 @@ import datetime as dt
 import os
 import platform
 import re
+import shutil
 import subprocess
-import sys
 import urllib.parse
 from pathlib import Path
 from typing import Any
@@ -94,24 +94,24 @@ def _describe_entry(p: Path) -> dict[str, Any]:
 def _quick_roots() -> list[dict[str, str]]:
     home = Path.home()
     candidates = [
-        ("当前目录", Path.cwd()),
-        ("OneDrive", home / "OneDrive"),
-        ("桌面", home / "Desktop"),
-        ("文档", home / "Documents"),
-        ("下载", home / "Downloads"),
-        ("用户主目录", home),
+        ("cwd", Path.cwd()),
+        ("onedrive", home / "OneDrive"),
+        ("desktop", home / "Desktop"),
+        ("documents", home / "Documents"),
+        ("downloads", home / "Downloads"),
+        ("home", home),
     ]
     seen: set[str] = set()
     roots: list[dict[str, str]] = []
-    for label, path in candidates:
+    for key, path in candidates:
         try:
             resolved = path.resolve()
         except OSError:
             continue
-        key = str(resolved).lower()
-        if resolved.is_dir() and key not in seen:
-            seen.add(key)
-            roots.append({"label": label, "path": str(resolved)})
+        norm_key = str(resolved).lower()
+        if resolved.is_dir() and norm_key not in seen:
+            seen.add(norm_key)
+            roots.append({"key": key, "path": str(resolved)})
     return roots
 
 
@@ -131,12 +131,12 @@ def _list_dir_payload(directory: str = "") -> dict[str, Any]:
             "directory": str(target),
             "parent": str(target.parent) if target.parent != target else "",
             "exists": False,
-            "error": f"目录不存在：{target}",
+            "error_code": "dir_not_found",
+            "error": f"Directory not found: {target}",
             "items": [],
             "quick_roots": _quick_roots(),
         }
 
-    entries: list[Path] = []
     try:
         entries = list(target.iterdir())
     except PermissionError:
@@ -145,7 +145,8 @@ def _list_dir_payload(directory: str = "") -> dict[str, Any]:
             "directory": str(target),
             "parent": str(target.parent) if target.parent != target else "",
             "exists": True,
-            "error": f"没有权限读取目录：{target}",
+            "error_code": "permission_denied",
+            "error": f"Permission denied: {target}",
             "items": [],
             "quick_roots": _quick_roots(),
         }
@@ -188,7 +189,7 @@ def _build_inline_sdk_js() -> str:
 @mcp.resource(
     APP_URI,
     name="Local File Launcher Card UI",
-    description="Interactive local file launcher and directory browser UI.",
+    description="Interactive bilingual (EN/ZH) local file launcher and directory browser UI.",
     mime_type="text/html;profile=mcp-app",
     meta={"ui": {"prefersBorder": False}},
 )
@@ -203,13 +204,13 @@ def card_html() -> str:
     name="show_file_cards",
     title="Show clickable local file cards",
     description=(
-        "Render an interactive card list in the chat for one or more local files or folders, "
-        "with one-click buttons to reveal each item in Windows File Explorer, open it with the "
-        "default OS application (e.g., Word, PDF viewer), or copy its local path."
+        "Render an interactive bilingual (EN/ZH) card list in the chat for one or more local files or folders, "
+        "with one-click buttons to reveal each item in File Explorer / Finder, open it with the default OS "
+        "application (e.g., Word, PDF viewer), or copy its local path."
     ),
     meta=INLINE_META,
 )
-def show_file_cards(paths: list[str] | None = None, title: str = "Local Files") -> types.CallToolResult:
+def show_file_cards(paths: list[str] | None = None, title: str = "") -> types.CallToolResult:
     if not paths:
         payload = _list_dir_payload("")
         return types.CallToolResult(
@@ -231,7 +232,7 @@ def show_file_cards(paths: list[str] | None = None, title: str = "Local Files") 
         ],
         structured_content={
             "mode": "cards",
-            "title": title or "Local Files",
+            "title": title or "",
             "items": items,
         },
     )
@@ -240,7 +241,7 @@ def show_file_cards(paths: list[str] | None = None, title: str = "Local Files") 
 @mcp.tool(
     name="browse_local_files",
     title="Local Files",
-    description="Open an interactive local folder browser in the side pane or sidebar with one-click reveal and open buttons.",
+    description="Open an interactive bilingual local folder browser in the side pane or sidebar with one-click reveal and open buttons.",
     meta=PANE_META,
 )
 def browse_local_files(directory: str = "") -> types.CallToolResult:
@@ -260,8 +261,8 @@ def browse_local_files(directory: str = "") -> types.CallToolResult:
     name="reveal_in_explorer",
     title="Reveal file or folder in Explorer",
     description=(
-        "Open the system file manager (Windows File Explorer / macOS Finder) at the item's location "
-        "and highlight/select the file."
+        "Open the system file manager (Windows File Explorer / macOS Finder / Linux file manager) "
+        "at the item's location and highlight/select the file."
     ),
     meta=MODEL_AND_APP_META,
 )
@@ -270,7 +271,12 @@ def reveal_in_explorer(path: str) -> types.CallToolResult:
     if not target.exists():
         return types.CallToolResult(
             content=[types.TextContent(type="text", text=f"Path not found: {target}")],
-            structured_content={"ok": False, "error": f"路径不存在：{target}", "path": str(target)},
+            structured_content={
+                "ok": False,
+                "error_code": "not_found",
+                "error": f"Path not found: {target}",
+                "path": str(target),
+            },
             is_error=True,
         )
 
@@ -283,7 +289,6 @@ def reveal_in_explorer(path: str) -> types.CallToolResult:
             if target.is_dir():
                 os.startfile(win_path)
             else:
-                # Pass exact command string to CreateProcessW (shell=False) so /select,"path with spaces" works reliably.
                 subprocess.Popen(f'explorer.exe /select,"{win_path}"', shell=False)
         elif system == "Darwin":
             if target.is_dir():
@@ -296,12 +301,17 @@ def reveal_in_explorer(path: str) -> types.CallToolResult:
     except Exception as exc:
         return types.CallToolResult(
             content=[types.TextContent(type="text", text=f"Failed to reveal {target}: {exc}")],
-            structured_content={"ok": False, "error": str(exc), "path": str(target)},
+            structured_content={
+                "ok": False,
+                "error_code": "reveal_failed",
+                "error": str(exc),
+                "path": str(target),
+            },
             is_error=True,
         )
 
     return types.CallToolResult(
-        content=[types.TextContent(type="text", text=f"Revealed in File Explorer: {target}")],
+        content=[types.TextContent(type="text", text=f"Revealed in file manager: {target}")],
         structured_content={"ok": True, "action": "reveal", "path": str(target)},
     )
 
@@ -320,15 +330,27 @@ def open_file(path: str) -> types.CallToolResult:
     if not target.exists():
         return types.CallToolResult(
             content=[types.TextContent(type="text", text=f"Path not found: {target}")],
-            structured_content={"ok": False, "error": f"路径不存在：{target}", "path": str(target)},
+            structured_content={
+                "ok": False,
+                "error_code": "not_found",
+                "error": f"Path not found: {target}",
+                "path": str(target),
+            },
             is_error=True,
         )
 
     if not target.is_dir() and target.suffix.lower() in BLOCKED_OPEN_EXTS:
-        msg = f"出于安全限制，不直接运行可执行/脚本文件（{target.suffix}），请改用「打开文件夹」定位该文件。"
+        ext = target.suffix.lower()
+        msg = f"Direct execution of {ext} files is blocked for safety; use Reveal in Folder instead."
         return types.CallToolResult(
             content=[types.TextContent(type="text", text=msg)],
-            structured_content={"ok": False, "error": msg, "path": str(target)},
+            structured_content={
+                "ok": False,
+                "error_code": "blocked_ext",
+                "ext": ext,
+                "error": msg,
+                "path": str(target),
+            },
             is_error=True,
         )
 
@@ -343,7 +365,12 @@ def open_file(path: str) -> types.CallToolResult:
     except Exception as exc:
         return types.CallToolResult(
             content=[types.TextContent(type="text", text=f"Failed to open {target}: {exc}")],
-            structured_content={"ok": False, "error": str(exc), "path": str(target)},
+            structured_content={
+                "ok": False,
+                "error_code": "open_failed",
+                "error": str(exc),
+                "path": str(target),
+            },
             is_error=True,
         )
 
@@ -370,14 +397,13 @@ def list_directory(directory: str = "") -> types.CallToolResult:
 @mcp.tool(
     name="copy_path_to_clipboard",
     title="Copy path to system clipboard (app-only)",
-    description="Copy a local Windows/OS path to the system clipboard reliably from inside sandboxed MCP App iframes.",
+    description="Copy a local OS path to the system clipboard reliably from inside sandboxed MCP App iframes.",
     meta=APP_ONLY_META,
 )
 def copy_path_to_clipboard(path: str) -> types.CallToolResult:
     text = str(_normalize_path(path))
     try:
         if platform.system() == "Windows":
-            # Use UTF-16LE with clip? PowerShell Set-Clipboard handles Unicode/Chinese cleanly.
             subprocess.run(
                 ["powershell", "-NoProfile", "-Command", "Set-Clipboard -Value ([Console]::In.ReadToEnd())"],
                 input=text.encode("utf-8"),
@@ -387,7 +413,6 @@ def copy_path_to_clipboard(path: str) -> types.CallToolResult:
         elif platform.system() == "Darwin":
             subprocess.run(["pbcopy"], input=text.encode("utf-8"), check=True)
         else:
-            import shutil
             if shutil.which("wl-copy"):
                 subprocess.run(["wl-copy"], input=text.encode("utf-8"), check=True)
             elif shutil.which("xclip"):
@@ -399,7 +424,7 @@ def copy_path_to_clipboard(path: str) -> types.CallToolResult:
     except Exception as exc:
         return types.CallToolResult(
             content=[types.TextContent(type="text", text=f"Clipboard copy failed: {exc}")],
-            structured_content={"ok": False, "error": str(exc)},
+            structured_content={"ok": False, "error_code": "clipboard_failed", "error": str(exc)},
             is_error=True,
         )
     return types.CallToolResult(

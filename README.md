@@ -11,6 +11,7 @@ An **Antigravity 2.0 Plugin & MCP App** that lets you jump directly to any local
 - **One-click interactive file cards in chat (`show_file_cards`)**: Automatically renders clean, theme-aware cards whenever the agent finishes creating local deliverables, with **Reveal in Folder / 打开文件夹**, **Open File / 打开文件**, and **Copy Path / 复制路径** buttons.
 - **Side pane & sidebar Local Files browser (`browse_local_files`)**: Open **Local Files** from the `+` side-pane menu or left sidebar to browse folders, switch quick locations (Workspace, OneDrive, Desktop, Documents, Downloads), and launch files directly.
 - **Direct agent tools (`reveal_in_explorer`, `open_file`)**: Ask in natural language (e.g., *"Reveal the outputs folder"* or *"Open the generated PDF"*) and the agent launches it immediately.
+- **Automatic bilingual UI (English / 简体中文)**: Automatically follows Antigravity's host locale (`zh` / `en`) and includes a one-click **`中文` / `EN`** switcher right in the card header.
 - **Zero tokens on button clicks**: Clicking card buttons calls the local MCP server directly from the UI (`callServerTool`) without invoking the LLM.
 - **100% local & privacy-safe**: No API keys, no remote servers, no telemetry.
 - **Built-in execution guardrail**: `open_file` intentionally blocks direct launch of executable/script extensions (`.exe`, `.msi`, `.bat`, `.cmd`, `.ps1`, `.vbs`, `.js`, `.reg`, etc.). Those files can still be safely located via **Reveal in Folder**.
